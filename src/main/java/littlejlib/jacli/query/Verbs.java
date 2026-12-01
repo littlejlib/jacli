@@ -218,7 +218,45 @@ public final class Verbs {
             sb.append(" The index is degraded, so this is NOT evidence that none exist.\n");
             return Answer.degradedEmpty(sb.toString());
         }
+        var accessors = accessorUses(store, target);
+        if (!accessors.isEmpty()) {
+            sb.append(" Nothing reads or writes the field by name, but its accessors are used - generated ones"
+                    + " (datahelper, Lombok) or hand-written:\n");
+            accessors.forEach((key, n) -> sb.append("#   jacli refs '").append(key).append("'   ").append(n)
+                    .append(n == 1 ? " reference\n" : " references\n"));
+            return Answer.ok(sb.toString());
+        }
         sb.append(" The symbol is declared but never used in this project.\n");
         return Answer.ok(sb.toString());
+    }
+
+    /**
+     * A field used only through accessors has no references of its own, and "never used" sent a small model
+     * off to grep the generated sources (PRP jacli-C, Haiku run 2026-12-01). Accessors are looked for by
+     * name (x, getX, setX, isX) on the owner, on a supertype, or on a type generated beside it (Owner_I,
+     * Owner_A), which is where datahelper puts them.
+     */
+    static Map<String, Integer> accessorUses(Store store, SymbolTarget target) {
+        var out = new LinkedHashMap<String, Integer>();
+        var d = target.primary();
+        if (d == null || d.kind() != DeclKind.FIELD || d.ownerKey() == null) return out;
+        var owner = d.ownerKey();
+        var ownerSimple = owner.substring(owner.lastIndexOf('.') + 1);
+        var supers = new HashSet<>(store.supersOf(owner));
+        var cap = Character.toUpperCase(d.name().charAt(0)) + d.name().substring(1);
+        for (var name : List.of(d.name(), "get" + cap, "set" + cap, "is" + cap)) {
+            for (var key : store.targetKeysByName(name)) {
+                var hash = key.indexOf(SymbolKey.MEMBER_SEP);
+                if (hash < 0 || key.equals(d.key())) continue;
+                var keyOwner = key.substring(0, hash);
+                var keyOwnerSimple = keyOwner.substring(keyOwner.lastIndexOf('.') + 1);
+                var related = keyOwner.equals(owner) || supers.contains(keyOwner)
+                        || keyOwnerSimple.startsWith(ownerSimple + "_");
+                if (!related) continue;
+                var n = store.refCount(key);
+                if (n > 0) out.put(key, n);
+            }
+        }
+        return out;
     }
 }

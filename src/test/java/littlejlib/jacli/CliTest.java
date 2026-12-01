@@ -35,6 +35,14 @@ class CliTest {
     }
 
     @Test
+    @DisplayName("an option between two symbols does not end the symbol list")
+    void optionsBetweenSymbols() {
+        var parsed = JacliCli.commandLine().parseArgs("refs", "A#x", "--field", "B#y");
+        var refs = (RefsCmd) parsed.subcommand().commandSpec().userObject();
+        assertEquals(List.of("A#x", "B#y"), refs.symbols);
+    }
+
+    @Test
     @DisplayName("Type::member is read as Type#member")
     void methodReferenceSpelling() {
         assertEquals(littlejlib.jacli.core.Spec.parse("Journal#append"), littlejlib.jacli.core.Spec.parse("Journal::append"));

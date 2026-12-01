@@ -22,7 +22,7 @@ public abstract class QueryCmd implements Callable<Integer> {
     @Mixin
     Common common;
 
-    @Parameters(index = "0", arity = "1..*", paramLabel = "<symbol>",
+    @Parameters(index = "0..*", arity = "1..*", paramLabel = "<symbol>",
             description = {
                 "Type, pkg.Type, Type#member, Type#method(int,String), or the dotted form a stack trace prints.",
                 "Several may be given: they are answered together against one index load." })

@@ -156,7 +156,23 @@ public final class JacliCli implements Callable<Integer> {
     public static CommandLine commandLine() {
         var cli = new CommandLine(new JacliCli()).setCaseInsensitiveEnumValuesAllowed(true);
         cli.getSubcommands().values().forEach(JacliCli::addHelpOption);
+        cli.setParameterExceptionHandler(JacliCli::shortUsageError);
         return cli;
+    }
+
+    /**
+     * picocli answered a mistyped option with the verb's whole usage, about 70 lines, which a small model
+     * then has to read past to find the one line that matters (PRP jacli-D, Haiku run 2026-12-01). Now: the
+     * error, picocli's own suggestions, and where the full help is.
+     */
+    static int shortUsageError(CommandLine.ParameterException ex, String[] args) {
+        var cmd = ex.getCommandLine();
+        var err = cmd.getErr();
+        err.println("jacli: " + ex.getMessage());
+        CommandLine.UnmatchedArgumentException.printSuggestions(ex, err);
+        err.println("jacli: " + cmd.getCommandSpec().qualifiedName() + " --help   lists every option, with examples");
+        err.flush();
+        return cmd.getCommandSpec().exitCodeOnInvalidInput();
     }
 
     /**

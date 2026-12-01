@@ -25,7 +25,7 @@ public final class AtCmd implements Callable<Integer> {
     @Mixin
     Common common;
 
-    @Parameters(index = "0", arity = "1..*", paramLabel = "<file:line>",
+    @Parameters(index = "0..*", arity = "1..*", paramLabel = "<file:line>",
             description = "A file, optionally with :line or :line:col. Several may be given.")
     List<String> places = new ArrayList<>();
 

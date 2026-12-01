@@ -55,6 +55,8 @@ public final class JournalCmd implements Callable<Integer> {
                 calls, Outcome.USAGE, limit);
         section(sb, "no match - what callers asked for that did not resolve", calls, Outcome.NO_MATCH, limit);
         section(sb, "ambiguous specs", calls, Outcome.AMBIGUOUS, limit);
+        section(sb, "empty answers - check each is true: a symbol used only through generated or reflective code reads as unused",
+                calls, Outcome.EMPTY, limit);
         section(sb, "crashes", calls, Outcome.CRASH, limit);
         section(sb, "other errors", calls, Outcome.ERROR, limit);
 

@@ -39,6 +39,20 @@ class OutcomeTest {
     }
 
     @Test
+    @DisplayName("zero references is recorded as empty, so a misleading 'never used' shows up in the audit")
+    void empty() {
+        var out = """
+                # jarrunner.jr.maven.JarSection#sources  -  java.util.List sources
+                # declared: C:\\x\\JarSection.java:13
+                # 0 references in 0 files  -  RESOLVED  20 files, 297 declarations, 2769 references  classpath=cache:maven-offline
+                # no references found. The symbol is declared but never used in this project.
+                """;
+        var o = Outcome.classify(0, out, "");
+        assertEquals(Outcome.EMPTY, o.outcome());
+        assertTrue(o.detail().getFirst().contains("JarSection#sources"), o.detail().toString());
+    }
+
+    @Test
     @DisplayName("a stack trace is a crash, whatever the exit code")
     void crash() {
         var o = Outcome.classify(1, "", "java.lang.IllegalStateException: boom\n\tat littlejlib.jacli.X.y(X.java:1)\n");

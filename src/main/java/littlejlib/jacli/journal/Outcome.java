@@ -14,7 +14,7 @@ import module java.base;
 public record Outcome(String outcome, String tier, int javacErrors, List<String> detail) {
 
     public static final String OK = "ok", USAGE = "usage", NO_MATCH = "no-match", AMBIGUOUS = "ambiguous",
-            DEGRADED = "degraded", CRASH = "crash", ERROR = "error";
+            DEGRADED = "degraded", EMPTY = "empty", CRASH = "crash", ERROR = "error";
 
     static final Pattern ANSI = Pattern.compile("\u001B\\[[0-9;]*m");
     static final Pattern HEADER = Pattern.compile("\\b(RESOLVED|PARTIAL|SYNTACTIC|TEXTUAL)\\s+\\d+ files");
@@ -41,6 +41,8 @@ public record Outcome(String outcome, String tier, int javacErrors, List<String>
                     firstLines(out, l -> l.startsWith("# no symbol matched") || l.contains("is NOT DECLARED"), DETAIL));
         if (exit != 0)
             return new Outcome(ERROR, tier, javac, firstLines(err.isBlank() ? out : err, l -> !l.isBlank(), 3));
+        if (out.contains("# no references found"))
+            return new Outcome(EMPTY, tier, javac, firstLines(out, l -> l.startsWith("# ") && l.contains("  -  "), 1));
         if (tier != null && !tier.equals("RESOLVED"))
             return new Outcome(DEGRADED, tier, javac, List.of());
         return new Outcome(OK, tier, javac, List.of());
