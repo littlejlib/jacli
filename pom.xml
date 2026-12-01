@@ -3,7 +3,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>io.github.littlejlib</groupId>
     <artifactId>littlejlib-jacli</artifactId>
-    <version>0.2.2</version>
+    <version>0.2.3</version>
     <packaging>jar</packaging>
 
     <description>jacli - java assist cli. Semantic code navigation (find usages, call hierarchy, type queries) over java/maven projects for AI coding agents, backed by an indexing daemon.</description>
@@ -77,6 +77,13 @@
             <groupId>org.benf</groupId>
             <artifactId>cfr</artifactId>
             <version>${cfr.version}</version>
+        </dependency>
+        <!-- Only so LombokTest can hand the jar to the analyzer as a project would. Never shipped. -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <version>1.18.42</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
@@ -194,7 +201,7 @@
                             <aot>true</aot>
                             <javaVersion>25+</javaVersion>
                             <jar>${project.basedir}/shade/${project.artifactId}.jar</jar>
-                            <vmArgs><vmArg>-Xlog:aot*=off</vmArg><vmArg>-XX:+UseSerialGC</vmArg></vmArgs>
+                            <vmArgs><vmArg>-Xlog:aot*=off</vmArg><vmArg>-XX:+UseSerialGC</vmArg><vmArg>--sun-misc-unsafe-memory-access=allow</vmArg></vmArgs>
                             <jarUrl>https://github.com/littlejlib/jacli/releases/download/v${project.version}/jacli.jar</jarUrl>
                             <companyName>littlejlib</companyName>
                             <supportName>littlejlib</supportName>
@@ -231,6 +238,8 @@
                                         <vmArg>-XX:MaxDirectMemorySize=256m</vmArg>
                                         <vmArg>-XX:ReservedCodeCacheSize=96m</vmArg>
                                         <vmArg>-Xlog:aot*=off</vmArg>
+                                        <!-- Lombok's processor (PRP jacli-B) uses sun.misc.Unsafe; without this every first index prints four warnings. -->
+                                        <vmArg>--sun-misc-unsafe-memory-access=allow</vmArg>
                                     </vmArgs>
                                 </configuration>
                             </execution>

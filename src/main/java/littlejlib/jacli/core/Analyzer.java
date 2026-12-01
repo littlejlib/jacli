@@ -26,6 +26,7 @@ public final class Analyzer implements AutoCloseable {
     final List<String> options;
     final JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
     final StandardJavaFileManager fm;
+    final boolean runsProcessor;
 
     public Analyzer(Path root, String classpath, List<String> extraOptions) {
         if (compiler == null) throw new IllegalStateException("no system java compiler on this runtime: "
@@ -33,9 +34,30 @@ public final class Analyzer implements AutoCloseable {
         this.root = root;
         this.fm = compiler.getStandardFileManager(null, null, StandardCharsets.UTF_8);
         var opts = new ArrayList<>(List.of("-classpath", classpath == null ? "" : classpath,
-                "-proc:none", "-g", "-nowarn", "-Xmaxerrs", "1000"));
+                "-g", "-nowarn", "-Xmaxerrs", "1000"));
+        opts.addAll(processorOptions(classpath));
         opts.addAll(extraOptions);
         this.options = List.copyOf(opts);
+        this.runsProcessor = !opts.contains("-proc:none");
+    }
+
+    /**
+     * Annotation processing stays off, except Lombok's processor when Lombok is on the classpath: Lombok
+     * writes its members into the trees javac is attributing, so without it every use of a generated
+     * accessor is an error and the whole index drops to PARTIAL (PRP jacli-B). Only Lombok runs, so no
+     * other processor writes generated sources anywhere.
+     */
+    static List<String> processorOptions(String classpath) {
+        if (classpath != null) {
+            for (var entry : classpath.split(File.pathSeparator)) {
+                var name = Path.of(entry).getFileName();
+                if (name != null && name.toString().matches("lombok-\\d.*\\.jar")) {
+                    return List.of("-processorpath", entry,
+                            "-processor", "lombok.launch.AnnotationProcessorHider$AnnotationProcessor");
+                }
+            }
+        }
+        return List.of("-proc:none");
     }
 
     public Path root() { return root; }
@@ -55,6 +77,8 @@ public final class Analyzer implements AutoCloseable {
             return new Analysis(Tier.TEXTUAL, List.of(), List.of(), List.of(), files.size(), 1,
                     List.of("parse failed: " + t), 0, ms(t0, System.nanoTime()), 0, 0);
         }
+        // Lombok edits these same trees during analyze(); what was there before it ran is source.
+        var parsed = runsProcessor ? Extractor.declarations(roots) : null;
         var t1 = System.nanoTime();
         if (syntacticOnly) return syntactic(task, roots, files.size(), diags, ms(t0, t1), 0, System.nanoTime());
 
@@ -68,7 +92,7 @@ public final class Analyzer implements AutoCloseable {
         }
         var t2 = System.nanoTime();
         var errs = errors(diags);
-        var ex = new Extractor(task, root, errs > 0);
+        var ex = new Extractor(task, root, errs > 0, parsed);
         for (var u : roots) ex.scanUnit(u);
         var t3 = System.nanoTime();
         return new Analysis(errs == 0 ? Tier.RESOLVED : Tier.PARTIAL, ex.decls(), ex.refs(), ex.supers(),
