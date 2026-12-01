@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/jacli.png" width="220" alt="jacli: a coffee cup in a red headband, mid flying kick"></p>
+
 # jacli — java assist cli
 
 `jacli` (jack-lee) answers the questions grep has no form for, using the real javac compiler rather than string matching: who calls this, what implements this, where is this used, what does this method's body look like. It is a PATH binary, not a language server — invoked deliberately, needing no per-project install, and surviving anything that would kill an LSP session.

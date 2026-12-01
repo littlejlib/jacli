@@ -203,6 +203,7 @@
                             <jar>${project.basedir}/shade/${project.artifactId}.jar</jar>
                             <vmArgs><vmArg>-Xlog:aot*=off</vmArg><vmArg>-XX:+UseSerialGC</vmArg><vmArg>--sun-misc-unsafe-memory-access=allow</vmArg></vmArgs>
                             <jarUrl>https://github.com/littlejlib/jacli/releases/download/v${project.version}/jacli.jar</jarUrl>
+                            <icon>${project.basedir}/src/main/jr/jacli.ico</icon>
                             <companyName>littlejlib</companyName>
                             <supportName>littlejlib</supportName>
                             <supportIssues>https://github.com/littlejlib/jacli/issues</supportIssues>
