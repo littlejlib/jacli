@@ -51,13 +51,18 @@ public final class Poms {
      * false alarm.
      */
     public static List<String> directDependencies(Path pom) {
+        return directDependencies(pom, false);
+    }
+
+    /** @param withProvided keep {@code provided} ones too: right for the project's own compile classpath. */
+    public static List<String> directDependencies(Path pom, boolean withProvided) {
         if (!Files.isRegularFile(pom)) return List.of();
         var doc = read(pom);
         var props = properties(doc);
         var out = new ArrayList<String>();
         for (var d : doc.select("project > dependencies > dependency")) {
             var scope = text(d, "scope");
-            if ("test".equals(scope) || "provided".equals(scope) || "system".equals(scope)) continue;
+            if ("test".equals(scope) || "system".equals(scope) || (!withProvided && "provided".equals(scope))) continue;
             if ("true".equalsIgnoreCase(text(d, "optional"))) continue;
             var g = expand(text(d, "groupId"), props);
             var a = expand(text(d, "artifactId"), props);

@@ -9,17 +9,53 @@ public final class Mvn {
 
     public static final int TIMEOUT_SECONDS = 240;
 
-    public static boolean buildClasspath(Path projectDir, Path outFile, boolean offline, Consumer<String> log) {
+    /** Where each module writes its own classpath, relative to that module. */
+    static final String MODULE_CP = "target/jacli-classpath.txt";
+
+    /**
+     * The compile classpath of the project and every module, merged, into {@code outFile}.
+     * <p>
+     * A single absolute {@code mdep.outputFile} was written once per module of a reactor, each overwriting
+     * the last, so the file held only the classpath of whichever module Maven built last. In the ccsuite
+     * reactor that is the aggregator pom, which has no dependencies: the file came back empty, read as
+     * "maven failed", and the fallback walk left Lombok out (PRP jacli-C, 000C03 issue 2). A relative path
+     * is resolved against each module's own directory, so every module keeps its own file, and they are
+     * merged here in reactor order with duplicates dropped.
+     */
+    public static boolean buildClasspath(Path projectDir, List<Path> moduleRoots, Path outFile, boolean offline,
+                                         Consumer<String> log) {
+        var dirs = new ArrayList<Path>();
+        dirs.add(projectDir);
+        moduleRoots.stream().filter(m -> !dirs.contains(m)).forEach(dirs::add);
+        for (var d : dirs) {
+            try {
+                Files.deleteIfExists(d.resolve(MODULE_CP));
+            } catch (IOException e) {
+                // cannot delete it: the merge below may then read last run's copy for this module
+            }
+        }
         var args = new ArrayList<String>(List.of("mvn", "-q"));
         if (offline) args.add("-o");
         args.add("dependency:build-classpath");
-        args.add("-Dmdep.outputFile=" + outFile.toAbsolutePath());
+        args.add("-Dmdep.outputFile=" + MODULE_CP);
         args.add("-Dmdep.includeScope=compile");
         args.add("-Dmdep.pathSeparator=" + File.pathSeparator);
-        var ok = Proc.run(projectDir, args, TIMEOUT_SECONDS, "mvn", log) && Files.isRegularFile(outFile);
-        if (!ok) return false;
+        if (!Proc.run(projectDir, args, TIMEOUT_SECONDS, "mvn", log)) return false;
+        var merged = new LinkedHashSet<String>();
+        for (var d : dirs) {
+            var f = d.resolve(MODULE_CP);
+            if (!Files.isRegularFile(f)) continue;
+            try {
+                for (var e : Files.readString(f).strip().split(Pattern.quote(File.pathSeparator)))
+                    if (!e.isBlank()) merged.add(e.strip());
+            } catch (IOException e) {
+                // one unreadable module file costs that module's jars, not the whole classpath
+            }
+        }
+        if (merged.isEmpty()) return false;
         try {
-            return !Files.readString(outFile).isBlank();
+            Files.writeString(outFile, String.join(File.pathSeparator, merged));
+            return true;
         } catch (IOException e) {
             return false;
         }

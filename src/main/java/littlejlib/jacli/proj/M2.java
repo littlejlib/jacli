@@ -22,7 +22,9 @@ public final class M2 {
     public static List<Path> classpathFor(List<Path> poms, Consumer<String> log) {
         var jars = new LinkedHashMap<String, Path>();
         var seen = new HashSet<String>();
-        for (var pom : poms) collect(Poms.directDependencies(pom), jars, seen, 0, log);
+        /* The project's own provided dependencies are on its compile classpath (Lombok always is), so they
+         * count here; a dependency's provided dependencies are not passed on, so the walk below skips them. */
+        for (var pom : poms) collect(Poms.directDependencies(pom, true), jars, seen, 0, log);
         return List.copyOf(jars.values());
     }
 

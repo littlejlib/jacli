@@ -18,7 +18,11 @@ public final class Classpath {
 
     public static Resolved resolve(Path root, List<Path> moduleRoots, boolean force, Consumer<String> log) {
         var poms = poms(root, moduleRoots);
-        var stamp = Fingerprint.digest(poms.stream().map(p -> Fingerprint.stamp(root, p.toString(), p)).toList());
+        var stamps = new ArrayList<>(poms.stream().map(p -> Fingerprint.stamp(root, p.toString(), p)).toList());
+        /* Bumped when HOW the classpath is resolved changes, so a cached answer from the old way is dropped
+         * once. 2: a reactor's per-module classpaths are merged; before, only the last module's was kept. */
+        stamps.add(new FileStamp("<classpath resolver>", 2, 0));
+        var stamp = Fingerprint.digest(stamps);
         var token = Home.token(root);
         var cpFile = Home.file("cp", token + ".cp");
         var stampFile = Home.file("cp", token + ".stamp");
@@ -28,10 +32,10 @@ public final class Classpath {
         if (!force && cached != null)
             return prepend(root, moduleRoots, cached.classpath(), "cache:" + cached.source(), notes);
 
-        if (Mvn.buildClasspath(root, cpFile, true, notes::add))
+        if (Mvn.buildClasspath(root, moduleRoots, cpFile, true, notes::add))
             return cache(root, moduleRoots, read(cpFile), "maven-offline", stampFile, stamp, notes);
         log.accept("offline maven classpath failed, retrying online");
-        if (Mvn.buildClasspath(root, cpFile, false, notes::add))
+        if (Mvn.buildClasspath(root, moduleRoots, cpFile, false, notes::add))
             return cache(root, moduleRoots, read(cpFile), "maven-online", stampFile, stamp, notes);
 
         /* Must not PREDICT an outcome. This note fires on every query for such a project, and claiming

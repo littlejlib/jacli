@@ -23,6 +23,14 @@ class PomsTest {
     static List<String> deps() { return Poms.directDependencies(pom()); }
 
     @Test
+    @DisplayName("provided is left out for a consumer, kept for the project's own compile classpath (Lombok)")
+    void providedForOwnClasspath() {
+        assertFalse(deps().contains("drop:provided-dep:1.0"), deps().toString());
+        assertTrue(Poms.directDependencies(pom(), true).contains("drop:provided-dep:1.0"),
+                Poms.directDependencies(pom(), true).toString());
+    }
+
+    @Test
     @DisplayName("a property in a version is expanded")
     void expandsProperties() {
         assertTrue(deps().contains("keep:plain:9.9"), deps().toString());
