@@ -3,7 +3,7 @@ package littlejlib.jacli;
 import littlejlib.jacli.query.*;
 import picocli.CommandLine.Command;
 
-@Command(name = "def", description = "Where a symbol is declared, with its signature, javadoc and use count.",
+@Command(name = "def", aliases = { "definition", "declaration" }, description = "Where a symbol is declared, with its signature, javadoc and use count.",
         footer = {
             "",
             "  jacli def Out_I            the type, plus how many references and subtypes it has",

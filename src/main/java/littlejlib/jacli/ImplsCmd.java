@@ -3,7 +3,7 @@ package littlejlib.jacli;
 import littlejlib.jacli.query.*;
 import picocli.CommandLine.Command;
 
-@Command(name = "impls", description = "What extends or implements a type, transitively.",
+@Command(name = "impls", aliases = { "impl", "implementations", "implementors", "subtypes" }, description = "What extends or implements a type, transitively.",
         footer = {
             "",
             "  jacli impls Out_I         every implementation, including those reached through Out_A",

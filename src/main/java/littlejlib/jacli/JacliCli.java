@@ -105,7 +105,9 @@ public final class JacliCli implements Callable<Integer> {
     static String[] verbFirst(String[] args) {
         if (args.length < 2 || !args[0].startsWith("-") || TOP_OPTIONS.contains(args[0])) return args;
         var verbs = Arrays.stream(JacliCli.class.getAnnotation(Command.class).subcommands())
-                .map(c -> c.getAnnotation(Command.class).name()).collect(Collectors.toSet());
+                .map(c -> c.getAnnotation(Command.class))
+                .flatMap(c -> Stream.concat(Stream.of(c.name()), Arrays.stream(c.aliases())))
+                .collect(Collectors.toSet());
         for (int i = 1; i < args.length; i++) {
             if (!verbs.contains(args[i])) continue;
             var out = new ArrayList<String>();

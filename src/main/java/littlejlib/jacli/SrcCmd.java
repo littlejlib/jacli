@@ -4,7 +4,7 @@ import littlejlib.jacli.query.*;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 
-@Command(name = "src", description = "Print a declaration's source, sliced straight from the file.",
+@Command(name = "src", aliases = { "source", "body" }, description = "Print a declaration's source, sliced straight from the file.",
         footer = {
             "",
             "Every declaration carries its span in the index, so this is one file read and no compilation.",

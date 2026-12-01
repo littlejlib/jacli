@@ -22,6 +22,22 @@ class CliTest {
         assertArrayEquals(new String[] { "refs", "-p", "dir", "Y" }, JacliCli.verbFirst(new String[] { "-p", "dir", "refs", "Y" }));
         assertArrayEquals(new String[] { "--version" }, JacliCli.verbFirst(new String[] { "--version" }));
         assertArrayEquals(new String[] { "def", "X" }, JacliCli.verbFirst(new String[] { "def", "X" }));
+        assertArrayEquals(new String[] { "usages", "-v", "X" }, JacliCli.verbFirst(new String[] { "-v", "usages", "X" }));
+    }
+
+    @Test
+    @DisplayName("the verbs an agent guesses first resolve to the real ones")
+    void naturalVerbAliases() {
+        var subs = JacliCli.commandLine().getSubcommands();
+        for (var alias : List.of("usages", "uses", "references", "definition", "source", "implementations", "who-calls"))
+            assertTrue(subs.containsKey(alias), alias + " is not accepted");
+        assertEquals(subs.get("refs").getCommand().getClass(), subs.get("usages").getCommand().getClass());
+    }
+
+    @Test
+    @DisplayName("Type::member is read as Type#member")
+    void methodReferenceSpelling() {
+        assertEquals(littlejlib.jacli.core.Spec.parse("Journal#append"), littlejlib.jacli.core.Spec.parse("Journal::append"));
     }
 
     @Test

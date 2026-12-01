@@ -3,7 +3,7 @@ package littlejlib.jacli;
 import littlejlib.jacli.query.*;
 import picocli.CommandLine.Command;
 
-@Command(name = "callers", description = "Who calls this method, transitively.",
+@Command(name = "callers", aliases = { "who-calls" }, description = "Who calls this method, transitively.",
         footer = {
             "",
             "  jacli callers Cache#deleteTree              direct callers",

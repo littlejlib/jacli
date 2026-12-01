@@ -3,7 +3,7 @@ package littlejlib.jacli;
 import littlejlib.jacli.query.*;
 import picocli.CommandLine.Command;
 
-@Command(name = "refs", description = "Find every use of a symbol, resolved by the compiler.",
+@Command(name = "refs", aliases = { "usages", "uses", "references" }, description = "Find every use of a symbol, resolved by the compiler.",
         footer = {
             "",
             "This is the verb that replaces a grep for an identifier. It knows a declaration from a call",

@@ -19,7 +19,8 @@ import module java.base;
 public record Spec(String raw, String typeSpec, String memberName, String params) {
 
     public static Spec parse(String raw) {
-        var s = raw.trim();
+        // Type::member is how a Java reader writes a method reference; take it as Type#member (PRP jacli-D)
+        var s = raw.trim().replace("::", SymbolKey.MEMBER_SEP);
         var hash = s.indexOf(SymbolKey.MEMBER_SEP);
         if (hash >= 0) return member(s, s.substring(0, hash), s.substring(hash + 1));
 
