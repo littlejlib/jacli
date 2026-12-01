@@ -116,6 +116,9 @@ public final class ProjectIndex {
                 a.decls().size(), a.refs().size(), a.errors(), a.unresolved(), JProject.FORMAT, ms,
                 System.currentTimeMillis());
         log.accept(a.tier() + " " + a.timings());
+        if (a.tier() != littlejlib.jacli.core.Tier.RESOLVED)
+            littlejlib.jacli.journal.Journal.index(project.root(), a.tier().name(), stamps.size(), a.errors(),
+                    a.unresolved(), project.classpath().source(), a.errorLines(), why);
         return saved(project, new PackData(meta, a.decls(), a.refs(), a.supers(), List.copyOf(stamps.values())));
     }
 

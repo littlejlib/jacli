@@ -14,7 +14,7 @@ import picocli.CommandLine.Option;
                 CallersCmd.class, CalleesCmd.class, ImplsCmd.class, UnusedCmd.class, DepsCmd.class,
                 ReleasableCmd.class, DiscoverCmd.class, ScopeCmd.class, IndexCmd.class, ProjectsCmd.class,
                 CacheCmd.class, StatusCmd.class, DaemonCmd.class, TutorialCmd.class, littlejlib.jacli.claude.ClaudeCmd.class,
-                InstallCmd.class, UpdateCmd.class })
+                InstallCmd.class, UpdateCmd.class, littlejlib.jacli.journal.JournalCmd.class })
 public final class JacliCli implements Callable<Integer> {
 
     @Option(names = "--brief", description = "Print the short help. This is now the default; kept so older invocations still work.")
@@ -29,21 +29,94 @@ public final class JacliCli implements Callable<Integer> {
             return;
         }
         utf8Out();
+        args = verbFirst(args);
         var argv = List.of(args);
+        if (argv.isEmpty() || !argv.getFirst().equals("claude")) littlejlib.jacli.claude.ClaudeSync.afterUpdate();
         if (wantsNotice(argv)) UpdateNotice.start();
-        if (runsLocally(argv)) exit(runHere(args));
+        var t0 = System.nanoTime();
+        if (runsLocally(argv)) exit(journaled(args, t0, "local"));
         var log = logger(argv);
         try {
             var response = Client.send(argv, true, log);
             System.out.print(response.stdout());
             System.err.print(response.stderr());
+            littlejlib.jacli.journal.Journal.call(argv, littlejlib.jacli.proj.Cwd.get(), response.exit(),
+                    response.stdout(), response.stderr(), (System.nanoTime() - t0) / 1_000_000, "daemon");
             exit(response.exit());
         } catch (IOException e) {
             System.err.println("jacli: daemon unavailable (" + e.getMessage()
                     + "); answering in this process, which is slower");
-            exit(runHere(args));
+            exit(journaled(args, t0, "fallback: daemon unavailable (" + e.getMessage() + ")"));
         }
     }
+
+    /** {@link #runHere}, with what it printed kept (a bounded copy) so the journal sees what the caller saw. */
+    static int journaled(String[] args, long t0, String path) {
+        var argv = List.of(args);
+        if (!littlejlib.jacli.journal.Journal.wants(argv)) return runHere(args);
+        var out = new Tee(System.out);
+        var err = new Tee(System.err);
+        var realOut = System.out;
+        var realErr = System.err;
+        int code;
+        try {
+            System.setOut(new PrintStream(out, true, StandardCharsets.UTF_8));
+            System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
+            code = runHere(args);
+        } finally {
+            System.setOut(realOut);
+            System.setErr(realErr);
+        }
+        littlejlib.jacli.journal.Journal.call(argv, littlejlib.jacli.proj.Cwd.get(), code, out.kept(), err.kept(),
+                (System.nanoTime() - t0) / 1_000_000, path);
+        return code;
+    }
+
+    /** Writes through, and keeps the first 64 KB: the header, warnings and errors are always at the top. */
+    static final class Tee extends OutputStream {
+        static final int KEEP = 64 * 1024;
+        final OutputStream through;
+        final ByteArrayOutputStream copy = new ByteArrayOutputStream();
+
+        Tee(OutputStream through) { this.through = through; }
+
+        @Override public void write(int b) throws IOException {
+            through.write(b);
+            if (copy.size() < KEEP) copy.write(b);
+        }
+
+        @Override public void write(byte[] b, int off, int len) throws IOException {
+            through.write(b, off, len);
+            var room = KEEP - copy.size();
+            if (room > 0) copy.write(b, off, Math.min(room, len));
+        }
+
+        @Override public void flush() throws IOException { through.flush(); }
+
+        String kept() { return copy.toString(StandardCharsets.UTF_8); }
+    }
+
+    /**
+     * {@code jacli --direct def X} and {@code jacli -p dir refs Y} are what a caller writes by habit (git and
+     * most CLIs take global flags first), and picocli refused them as unknown options of the top command.
+     * Every option belongs to the verb, so the verb is simply moved to the front. Found in the journal
+     * (PRP jacli-C/D): the tool should accept the natural spelling rather than be taught around it.
+     */
+    static String[] verbFirst(String[] args) {
+        if (args.length < 2 || !args[0].startsWith("-") || TOP_OPTIONS.contains(args[0])) return args;
+        var verbs = Arrays.stream(JacliCli.class.getAnnotation(Command.class).subcommands())
+                .map(c -> c.getAnnotation(Command.class).name()).collect(Collectors.toSet());
+        for (int i = 1; i < args.length; i++) {
+            if (!verbs.contains(args[i])) continue;
+            var out = new ArrayList<String>();
+            out.add(args[i]);
+            for (int k = 0; k < args.length; k++) if (k != i) out.add(args[k]);
+            return out.toArray(String[]::new);
+        }
+        return args;
+    }
+
+    static final Set<String> TOP_OPTIONS = Set.of("-h", "--help", "-V", "--version", "--full", "--brief");
 
     static void exit(int code) {
         UpdateNotice.show();
@@ -104,7 +177,7 @@ public final class JacliCli implements Callable<Integer> {
      */
     static boolean runsLocally(List<String> args) {
         if (args.isEmpty() || args.getFirst().startsWith("-")) return true;
-        if (Set.of("daemon", "claude", "install", "update").contains(args.getFirst())) return true;
+        if (Set.of("daemon", "claude", "install", "update", "journal").contains(args.getFirst())) return true;
         return args.stream().anyMatch(a -> a.equals("--direct") || a.equals("--syntactic")
                 || a.equals("--help") || a.equals("-h"));
     }

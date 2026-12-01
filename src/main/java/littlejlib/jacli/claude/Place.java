@@ -8,6 +8,11 @@ import module java.base;
  */
 record Place(String scope, Path root, Path claudeMd, Path prompt, String importLine, Path settings) {
 
+    /** The skill, beside the prompt: shipped inside the jar like the rest, so an update carries it (PRP jacli-D). */
+    Path skill() {
+        return (scope.equals("user") ? root : root.resolve(".claude")).resolve("skills/java-code-nav/SKILL.md");
+    }
+
     static Place user(Path configDir) {
         return new Place("user", configDir, configDir.resolve("CLAUDE.md"), configDir.resolve("jacli.md"),
                 "@jacli.md", configDir.resolve("settings.json"));

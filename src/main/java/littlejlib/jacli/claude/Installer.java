@@ -21,6 +21,7 @@ final class Installer {
 
     List<String> install() throws IOException {
         write(p.prompt(), Kit.prompt());
+        write(p.skill(), Kit.skill());
         write(p.claudeMd(), Memory.with(read(p.claudeMd()), p.importLine()));
         var root = Settings.read(p.settings());
         if (!Settings.current(root)) {
@@ -33,6 +34,9 @@ final class Installer {
 
     List<String> uninstall() throws IOException {
         delete(p.prompt());
+        delete(p.skill());
+        deleteIfEmpty(p.skill().getParent());
+        deleteIfEmpty(p.skill().getParent().getParent());
         var md = read(p.claudeMd());
         if (Memory.has(md, p.importLine())) {
             var rest = Memory.without(md, p.importLine());
@@ -52,6 +56,8 @@ final class Installer {
         var lines = new ArrayList<String>();
         var prompt = !Files.exists(p.prompt()) ? "absent" : read(p.prompt()).equals(Kit.prompt()) ? "current" : "stale";
         lines.add(row("prompt", prompt, p.prompt().toString()));
+        var skill = !Files.exists(p.skill()) ? "absent" : read(p.skill()).equals(Kit.skill()) ? "current" : "stale";
+        lines.add(row("skill", skill, p.skill().toString()));
         var imported = Memory.has(read(p.claudeMd()), p.importLine());
         lines.add(row("import", imported ? "present" : "absent", p.importLine() + " in " + p.claudeMd()));
         var root = Settings.read(p.settings());
@@ -62,8 +68,8 @@ final class Installer {
         if (!foreign.isEmpty())
             lines.add("  note: " + foreign.size() + " other hook(s) in that file mention jacli and are not managed by install: "
                     + String.join(", ", foreign.stream().map(e -> e.substring(0, e.indexOf('|', e.indexOf('|') + 1))).toList()));
-        var current = prompt.equals("current") && imported && hooks.equals("current");
-        var absent = prompt.equals("absent") && !imported && hooks.equals("absent");
+        var current = prompt.equals("current") && skill.equals("current") && imported && hooks.equals("current");
+        var absent = prompt.equals("absent") && skill.equals("absent") && !imported && hooks.equals("absent");
         return new Status(lines, current, absent);
     }
 

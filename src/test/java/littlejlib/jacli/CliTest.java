@@ -16,6 +16,15 @@ import static org.junit.jupiter.api.Assertions.*;
 class CliTest {
 
     @Test
+    @DisplayName("flags written before the verb are accepted: the verb moves to the front")
+    void flagsBeforeVerb() {
+        assertArrayEquals(new String[] { "def", "--direct", "X" }, JacliCli.verbFirst(new String[] { "--direct", "def", "X" }));
+        assertArrayEquals(new String[] { "refs", "-p", "dir", "Y" }, JacliCli.verbFirst(new String[] { "-p", "dir", "refs", "Y" }));
+        assertArrayEquals(new String[] { "--version" }, JacliCli.verbFirst(new String[] { "--version" }));
+        assertArrayEquals(new String[] { "def", "X" }, JacliCli.verbFirst(new String[] { "def", "X" }));
+    }
+
+    @Test
     @DisplayName("every verb accepts --help and -h")
     void everyVerbHasHelp() {
         var subs = JacliCli.commandLine().getSubcommands();

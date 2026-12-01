@@ -64,6 +64,7 @@ DEPENDENCIES (no compilation; poms only on maven)
   jacli index [--watch] | projects | cache | status | daemon
   jacli install | update [--check] | claude install    put jacli on this machine, keep it current, put it in front of Claude Code
   jacli cache --forget <dir>      drop ONE project from the index, leaving the rest
+  jacli journal [--days 30]       what went wrong in recent calls: refused options, unmatched specs, crashes, projects that index badly
   -p at a directory that CONTAINS projects rather than being one is refused, with the roots listed. `jacli projects` flags any such entry already indexed.
 
 A DEPENDENCY / A JAR IN ~/.m2 / A LIBRARY YOU HAVE NOT OPENED  -  this is the javap replacement
