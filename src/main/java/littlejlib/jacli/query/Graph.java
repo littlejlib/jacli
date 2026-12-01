@@ -146,6 +146,8 @@ public final class Graph {
                 .filter(d -> d.kind() != DeclKind.CONSTRUCTOR)
                 .filter(d -> d.superKeys().isEmpty())
                 .filter(d -> !"main".equals(d.name()))
+                // generated API (target/generated-sources) is written for every field whether used or not
+                .filter(d -> d.file() == null || !d.file().replace('\\', '/').contains("/generated-sources/"))
                 .filter(d -> !referenced.contains(d.key()))
                 .sorted(Comparator.comparing(Decl::file).thenComparingInt(Decl::line))
                 .limit(opts.limit())

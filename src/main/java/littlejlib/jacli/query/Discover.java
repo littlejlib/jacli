@@ -71,7 +71,7 @@ public final class Discover {
         var shown = 0;
         for (var owner : chain) {
             var members = store.declsInType(owner).stream()
-                    .filter(opts::visible)
+                    .filter(d -> owner.equals(type.key()) || opts.visible(d))   // the type itself: every member, as api shows
                     .filter(d -> !d.kind().isType())
                     .filter(d -> named.matches(d.name()))
                     /* An override re-declares an inherited member; show the one nearest the type asked
@@ -107,11 +107,15 @@ public final class Discover {
         var wanted = scope == null ? null : scope.trim();
         var isType = wanted != null && store.allDecls().anyMatch(d -> d.kind().isType() && matchesType(d, wanted));
         var named = NameFilter.of(nameFilter);
+        /* One type: every member, as reading the file would show. Public only had `api JarSection` print a
+         * lone constructor for a class whose fields are package-private, and a small model took that as
+         * "jacli cannot see this class" and went back to reading files (PRP jacli-D, Haiku 2026-12-01). */
+        var shown = isType ? opts.withNonPublic(true) : opts;
         var hits = store.allDecls()
                 .filter(d -> isType ? ownedBy(d, wanted) : inScope(d, wanted))
                 .filter(d -> isType || d.kind().isType() || nameFilter != null)
                 .filter(d -> named.matches(d.name()))
-                .filter(opts::visible)
+                .filter(shown::visible)
                 .sorted(Comparator.comparing(Decl::ownerKey, Comparator.nullsFirst(Comparator.naturalOrder()))
                         .thenComparing(Decl::name))
                 .limit(opts.limit())
@@ -137,7 +141,24 @@ public final class Discover {
             if (withDoc && d.doc() != null) sb.append("      ").append(d.doc()).append('\n');
             if (opts.withCode()) sb.append(codeOf(store, d));
         }
+        if (isType) sb.append(inheritsHint(store, wanted));
         return Answer.ok(sb.toString());
+    }
+
+    /**
+     * What this answer leaves out on purpose: members a supertype declares. Where the accessors are
+     * generated into a supertype (datahelper's Owner_A and Owner_I), they are most of what a caller can do
+     * with the type, and an answer silent about them reads as "this class has no methods".
+     */
+    static String inheritsHint(Store store, String wanted) {
+        var type = store.allDecls().filter(d -> d.kind().isType() && matchesType(d, wanted)).findFirst();
+        if (type.isEmpty()) return "";
+        var supers = store.supersOf(type.get().key()).stream()
+                .filter(s -> !s.equals("java.lang.Object") && !s.equals("java.lang.Record") && !s.startsWith("java.lang.Enum"))
+                .map(s -> s.substring(s.lastIndexOf('.') + 1))
+                .distinct().toList();
+        if (supers.isEmpty()) return "";
+        return "# also inherits from " + String.join(", ", supers) + " - add --inherited to list those members too\n";
     }
 
     /**

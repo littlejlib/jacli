@@ -21,7 +21,7 @@ final class Installer {
 
     List<String> install() throws IOException {
         write(p.prompt(), Kit.prompt());
-        write(p.skill(), Kit.skill());
+        removeSkill();
         write(p.claudeMd(), Memory.with(read(p.claudeMd()), p.importLine()));
         var root = Settings.read(p.settings());
         if (!Settings.current(root)) {
@@ -34,9 +34,7 @@ final class Installer {
 
     List<String> uninstall() throws IOException {
         delete(p.prompt());
-        delete(p.skill());
-        deleteIfEmpty(p.skill().getParent());
-        deleteIfEmpty(p.skill().getParent().getParent());
+        removeSkill();
         var md = read(p.claudeMd());
         if (Memory.has(md, p.importLine())) {
             var rest = Memory.without(md, p.importLine());
@@ -56,8 +54,9 @@ final class Installer {
         var lines = new ArrayList<String>();
         var prompt = !Files.exists(p.prompt()) ? "absent" : read(p.prompt()).equals(Kit.prompt()) ? "current" : "stale";
         lines.add(row("prompt", prompt, p.prompt().toString()));
-        var skill = !Files.exists(p.skill()) ? "absent" : read(p.skill()).equals(Kit.skill()) ? "current" : "stale";
-        lines.add(row("skill", skill, p.skill().toString()));
+        var skill = isOurSkill(p.skill()) ? "present" : "absent";
+        if (skill.equals("present"))
+            lines.add(row("skill", "remove", p.skill() + "  (no longer used: models did not invoke it; install removes it)"));
         var imported = Memory.has(read(p.claudeMd()), p.importLine());
         lines.add(row("import", imported ? "present" : "absent", p.importLine() + " in " + p.claudeMd()));
         var root = Settings.read(p.settings());
@@ -68,9 +67,27 @@ final class Installer {
         if (!foreign.isEmpty())
             lines.add("  note: " + foreign.size() + " other hook(s) in that file mention jacli and are not managed by install: "
                     + String.join(", ", foreign.stream().map(e -> e.substring(0, e.indexOf('|', e.indexOf('|') + 1))).toList()));
-        var current = prompt.equals("current") && skill.equals("current") && imported && hooks.equals("current");
+        var current = prompt.equals("current") && skill.equals("absent") && imported && hooks.equals("current");
         var absent = prompt.equals("absent") && skill.equals("absent") && !imported && hooks.equals("absent");
         return new Status(lines, current, absent);
+    }
+
+    /**
+     * The java-code-nav skill is not installed any more and is removed where found. PRP jacli-5 cycle 03
+     * measured it in a clean sandbox with Haiku: never invoked, 0 of 3, while a skill's description costs
+     * context in every session. Only text placed before the model starts worked (CLAUDE.md, an appended
+     * system prompt, the UserPromptSubmit hook), so the prompt and hooks stay and the skill goes.
+     */
+    void removeSkill() throws IOException {
+        if (!isOurSkill(p.skill())) return;
+        delete(p.skill());
+        deleteIfEmpty(p.skill().getParent());
+        deleteIfEmpty(p.skill().getParent().getParent());
+    }
+
+    /** Only a skill that names itself java-code-nav is ours to remove. */
+    static boolean isOurSkill(Path f) throws IOException {
+        return Files.exists(f) && read(f).lines().limit(5).anyMatch(l -> l.strip().equals("name: java-code-nav"));
     }
 
     static String row(String what, String state, String where) { return String.format("  %-8s %-8s %s", what, state, where); }

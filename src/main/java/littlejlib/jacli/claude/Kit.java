@@ -26,7 +26,5 @@ final class Kit {
 
     static String prompt() { return text("prompt.md"); }
 
-    static String skill() { return text("skill.md"); }
-
     static JsonObject hooks() { return JsonParser.parseString(text("hooks.json")).getAsJsonObject(); }
 }

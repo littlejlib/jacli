@@ -235,18 +235,18 @@ class RegressionTest {
     }
 
     @Test
-    @DisplayName("--private widens api on a LOCAL project, not only on a bytecode target")
-    void privateWidensLocalApi() {
+    @DisplayName("api on one type shows every member; --private still widens a package listing")
+    void apiOnOneTypeShowsEverything() {
         var store = Fixture.store();
-        var publicOnly = Discover.api(store, "fx.Circle", null, false, OPTS);
-        var withPrivate = Discover.api(store, "fx.Circle", null, false, OPTS.withNonPublic(true));
         /* Match the FIELD's signature, not the substring "double radius", which also occurs inside the
-         * constructor's parameter list - the first version of this test asserted on that and failed
-         * against correct behaviour. */
-        assertTrue(withPrivate.text().contains("final double radius"),
-                "--private must reveal the package-private field: " + withPrivate.text());
-        assertFalse(publicOnly.text().contains("final double radius"), publicOnly.text());
-        assertTrue(withPrivate.text().length() > publicOnly.text().length(), withPrivate.text());
+         * constructor's parameter list. Since 0.2.7 one type shows its package-private field without
+         * --private: public-only made a datahelper class look empty to a small model (PRP jacli-D). */
+        var oneType = Discover.api(store, "fx.Circle", null, false, OPTS);
+        assertTrue(oneType.text().contains("final double radius"), oneType.text());
+        var pkgPublic = Discover.api(store, "fx", "radius", false, OPTS);
+        var pkgPrivate = Discover.api(store, "fx", "radius", false, OPTS.withNonPublic(true));
+        assertFalse(pkgPublic.text().contains("final double radius"), pkgPublic.text());
+        assertTrue(pkgPrivate.text().contains("final double radius"), pkgPrivate.text());
     }
 
     @Test

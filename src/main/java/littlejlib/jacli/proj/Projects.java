@@ -74,6 +74,10 @@ public final class Projects {
         bases.addAll(moduleRoots);
         for (var b : bases) {
             add(dirs, b.resolve("src").resolve("main").resolve("java"));
+            /* What annotation processors wrote at the last build (datahelper's Owner_A and Owner_I, and
+             * any other generator). Indexed as source so their members are declarations: `api --inherited`
+             * lists them and `def Owner_I#x` finds them, where the compiled classes alone gave neither. */
+            add(dirs, b.resolve("target").resolve("generated-sources").resolve("annotations"));
             if (includeTests) add(dirs, b.resolve("src").resolve("test").resolve("java"));
         }
         if (dirs.isEmpty()) add(dirs, root);

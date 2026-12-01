@@ -48,6 +48,14 @@ public final class Verbs {
                     .append("they may or may not refer to this one\n");
             sb.append(Fmt.occurrences(store.root(), soft, Math.min(opts.limit(), 60)));
         }
+        /* A field's own references can all sit inside its accessors (datahelper's generated Owner_A),
+         * while the callers that a rename would break go through the accessors. Say where they are. */
+        var accessors = accessorUses(store, target);
+        if (!accessors.isEmpty()) {
+            sb.append("\n# the field is also reached through its accessors:\n");
+            accessors.forEach((key, n) -> sb.append("#   jacli refs '").append(key).append("'   ").append(n)
+                    .append(n == 1 ? " reference\n" : " references\n"));
+        }
         return Answer.ok(sb.toString());
     }
 
@@ -236,6 +244,12 @@ public final class Verbs {
      * name (x, getX, setX, isX) on the owner, on a supertype, or on a type generated beside it (Owner_I,
      * Owner_A), which is where datahelper puts them.
      */
+    /** Written by an annotation processor at the last build, under target/generated-sources. */
+    static boolean generatedFile(String file) {
+        return file != null && file.replace('\\', '/').contains("/generated-sources/");
+    }
+
+    /** Accessors of the target field that hand-written code uses, with how often; generated code calling generated code is left out. */
     static Map<String, Integer> accessorUses(Store store, SymbolTarget target) {
         var out = new LinkedHashMap<String, Integer>();
         var d = target.primary();
@@ -253,7 +267,7 @@ public final class Verbs {
                 var related = keyOwner.equals(owner) || supers.contains(keyOwner)
                         || keyOwnerSimple.startsWith(ownerSimple + "_");
                 if (!related) continue;
-                var n = store.refCount(key);
+                var n = (int) store.refsTo(key).stream().filter(o -> !generatedFile(o.file())).count();
                 if (n > 0) out.put(key, n);
             }
         }
