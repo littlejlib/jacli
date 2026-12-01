@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/jacli.png" width="220" alt="jacli: a coffee cup in a red headband, mid flying kick"></p>
+<p align="center"><img src="docs/jacli-social.png" width="100%" alt="jacli, java assist cli: a coffee cup in a red headband, mid flying kick"></p>
 
 # jacli — java assist cli
 

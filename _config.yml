@@ -1,0 +1,14 @@
+title: jacli
+description: Java code navigation for coding agents, from the compiler's own resolution, not grep.
+theme: jekyll-theme-minimal
+logo: docs/jacli.png
+exclude:
+  - src
+  - shade
+  - backups
+  - skill
+  - config
+  - bench.sh
+  - run.sh
+  - release.ps1
+  - pom.xml
