@@ -34,5 +34,5 @@ public final class JProject extends JProject_A {
      * fingerprints cannot catch that — the sources are identical, only our reading of them improved —
      * so without this a semantic fix silently keeps serving rows produced by the old, wrong code.
      */
-    public static final int FORMAT = 6;
+    public static final int FORMAT = 7; // 7: Lombok-generated members indexed (PRP jacli-B)
 }
