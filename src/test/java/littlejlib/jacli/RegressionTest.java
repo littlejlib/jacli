@@ -235,6 +235,18 @@ class RegressionTest {
     }
 
     @Test
+    @DisplayName("Type#member finds a member Type only inherits, and says so (generated accessors live in supertypes)")
+    void inheritedMemberResolves() {
+        var store = Fixture.store();
+        var def = Verbs.def(store, "Circle#describe", OPTS);
+        assertEquals(Answer.OK, def.exit(), def.text());
+        assertTrue(def.text().contains("inherited"), def.text());
+        assertTrue(def.text().contains("AbstractShape"), def.text());
+        assertEquals(Answer.OK, Verbs.src(store, "Circle#describe", OPTS).exit());
+        assertNotEquals(Answer.OK, Verbs.def(store, "Circle#noSuchMember", OPTS).exit());
+    }
+
+    @Test
     @DisplayName("api on one type shows every member; --private still widens a package listing")
     void apiOnOneTypeShowsEverything() {
         var store = Fixture.store();

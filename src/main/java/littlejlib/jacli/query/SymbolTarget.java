@@ -23,9 +23,58 @@ public record SymbolTarget(List<Decl> decls, List<String> specKeys, List<String>
 
     public Decl primary() { return decls.isEmpty() ? null : decls.getFirst(); }
 
+    /**
+     * {@code Type#member} where Type only inherits the member: in Java it is still Type's member, so the
+     * spec is re-aimed at the nearest supertype that declares it. Generated accessors made this common:
+     * {@code JarSection#getSources} lives in the generated {@code JarSection_A}, and "no symbol matched"
+     * on a getter every caller uses read as a broken index (PRP jacli-C). Walks breadth first so the
+     * nearest declaration wins, as overriding does.
+     */
+    static List<Spec> inherited(Store store, Spec spec, Opts opts) {
+        if (!spec.isMember() || spec.typeSpec() == null) return List.of();
+        var frontier = store.allDecls().filter(d -> d.kind().isType() && new Spec(spec.typeSpec(), spec.typeSpec(), null, null).matches(d))
+                .map(Decl::key).toList();
+        var seen = new HashSet<>(frontier);
+        for (int depth = 0; depth < 8 && !frontier.isEmpty(); depth++) {
+            var next = new ArrayList<String>();
+            for (var t : frontier) for (var s : store.supersOf(t)) if (seen.add(s)) next.add(s);
+            var found = next.stream()
+                    .map(s -> new Spec(spec.raw(), s, spec.memberName(), spec.params()))
+                    .filter(s -> !store.declsMatching(s, opts).isEmpty())
+                    .toList();
+            if (!found.isEmpty()) return found;
+            frontier = next;
+        }
+        return List.of();
+    }
+
+    /** The declarations a spec names, falling back to the nearest supertype that declares an inherited member. */
+    public static List<Decl> declsOrInherited(Store store, Spec spec, Opts opts) {
+        var decls = store.declsMatching(spec, opts);
+        if (!decls.isEmpty()) return decls;
+        return inherited(store, spec, opts).stream().flatMap(s -> store.declsMatching(s, opts).stream()).distinct().toList();
+    }
+
     public static SymbolTarget resolve(Store store, Spec spec, Opts opts) {
         var specKeys = new LinkedHashSet<String>();
         var decls = store.declsMatching(spec, opts);
+        if (decls.isEmpty()) {
+            var inherited = inherited(store, spec, opts);
+            if (!inherited.isEmpty()) {
+                var ds = new ArrayList<Decl>();
+                var sk = new LinkedHashSet<String>();
+                var ks = new LinkedHashSet<String>();
+                var us = new LinkedHashSet<String>();
+                for (var s : inherited) {
+                    var t = resolve(store, s, opts);
+                    ds.addAll(t.decls());
+                    sk.addAll(t.specKeys());
+                    ks.addAll(t.keys());
+                    us.addAll(t.unresolvedKeys());
+                }
+                return new SymbolTarget(ds, List.copyOf(sk), List.copyOf(ks), List.copyOf(us));
+            }
+        }
         decls.stream().map(Decl::key).filter(Objects::nonNull).forEach(specKeys::add);
         /* Referenced keys are consulted ALWAYS, not only when no declaration matched. Stopping at the
          * first declaration hid a real call site: a record accessor's reference row existed, but a

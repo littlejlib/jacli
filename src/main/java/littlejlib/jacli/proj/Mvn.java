@@ -42,9 +42,11 @@ public final class Mvn {
         args.add("-Dmdep.pathSeparator=" + File.pathSeparator);
         if (!Proc.run(projectDir, args, TIMEOUT_SECONDS, "mvn", log)) return false;
         var merged = new LinkedHashSet<String>();
+        var wrote = false;
         for (var d : dirs) {
             var f = d.resolve(MODULE_CP);
             if (!Files.isRegularFile(f)) continue;
+            wrote = true;
             try {
                 for (var e : Files.readString(f).strip().split(Pattern.quote(File.pathSeparator)))
                     if (!e.isBlank()) merged.add(e.strip());
@@ -52,7 +54,8 @@ public final class Mvn {
                 // one unreadable module file costs that module's jars, not the whole classpath
             }
         }
-        if (merged.isEmpty()) return false;
+        // Maven ran and wrote the files: an empty classpath is a project with no dependencies, not a failure
+        if (!wrote) return false;
         try {
             Files.writeString(outFile, String.join(File.pathSeparator, merged));
             return true;

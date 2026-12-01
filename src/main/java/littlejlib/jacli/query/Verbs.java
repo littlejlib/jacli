@@ -61,10 +61,12 @@ public final class Verbs {
 
     public static Answer def(Store store, String specText, Opts opts) {
         var spec = Spec.parse(specText);
-        var decls = store.declsMatching(spec, opts);
+        var decls = SymbolTarget.declsOrInherited(store, spec, opts);
         if (decls.isEmpty()) return unknown(store, spec, "def");
         var sb = new StringBuilder(Fmt.meta(specText, null, store.root(), store.meta(),
                 decls.size() + (decls.size() == 1 ? " declaration" : " declarations")));
+        if (store.declsMatching(spec, opts).isEmpty())
+            sb.append("# inherited: ").append(spec.typeSpec()).append(" does not declare it; shown where a supertype does\n");
         sb.append(Fmt.decls(store.root(), decls));
         for (var d : decls) {
             var subs = store.declsWithSuper(d.key());
@@ -81,7 +83,7 @@ public final class Verbs {
 
     public static Answer src(Store store, String specText, Opts opts) {
         var spec = Spec.parse(specText);
-        var decls = store.declsMatching(spec, opts);
+        var decls = SymbolTarget.declsOrInherited(store, spec, opts);
         if (decls.isEmpty()) return unknown(store, spec, "src");
         var sb = new StringBuilder(Fmt.meta(specText, null, store.root(), store.meta(),
                 Fmt.plural(decls.size(), "declaration", "declarations") + " shown from source"));

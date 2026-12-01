@@ -87,4 +87,19 @@ foreach ($name in @('jacli.update.json', 'jacli-daemon.update.json', 'SHA256SUMS
     if ($LASTEXITCODE -ne 0) { Write-Host "  BAD  latest/download/$name"; $bad++ } else { Write-Host "  ok   latest/download/$name" }
 }
 if ($bad) { throw "$bad asset(s) did not verify - re-upload with: $gh release upload $tag <file> --clobber --repo $repo" }
+
+# releases/latest/download can keep serving the previous release for a minute or two, and during that
+# window `jacli update` truthfully reports "Up to date". Say published only once it names this version.
+Write-Host "waiting until latest/download serves $version"
+$seen = ''
+for ($i = 0; $i -lt 30; $i++) {
+    foreach ($name in @('jacli.update.json', 'jacli-daemon.update.json')) {
+        try { $seen = (Invoke-RestMethod -Uri "$download/${name}?nocache=$(Get-Random)").channels.stable } catch { $seen = '' }
+        if ($seen -ne $version) { break }
+    }
+    if ($seen -eq $version) { break }
+    Start-Sleep -Seconds 10
+}
+if ($seen -ne $version) { Write-Host "  latest/download still serves '$seen' after 5 minutes; jacli update will see $version once GitHub catches up" }
+else { Write-Host "  ok   latest/download serves $version" }
 Write-Host "published ${tag}: https://github.com/$repo/releases/tag/$tag"

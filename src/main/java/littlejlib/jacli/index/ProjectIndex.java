@@ -111,8 +111,14 @@ public final class ProjectIndex {
         var t0 = System.nanoTime();
         var a = analyzer(project).analyze(project.javaFiles());
         var ms = (System.nanoTime() - t0) / 1_000_000;
+        /* Say WHY an index is degraded, on every answer from it, as the in-process path already did: a
+         * PARTIAL tier with no reason sent agents back to grep (PRP jacli-B defect report, 000C03 issue 4).
+         * Three errors, joined with ';' because the stored notes are split on '|'. */
+        var notes = new ArrayList<>(project.classpath().notes());
+        if (a.tier() != littlejlib.jacli.core.Tier.RESOLVED && !a.errorLines().isEmpty())
+            notes.add("first javac errors: " + String.join(" ; ", a.errorLines().stream().limit(3).toList()));
         var meta = new PackMeta(a.tier(), project.root().toString(), project.coords().toString(),
-                project.classpath().source(), String.join(" | ", project.classpath().notes()), stamps.size(),
+                project.classpath().source(), String.join(" | ", notes), stamps.size(),
                 a.decls().size(), a.refs().size(), a.errors(), a.unresolved(), JProject.FORMAT, ms,
                 System.currentTimeMillis());
         log.accept(a.tier() + " " + a.timings());

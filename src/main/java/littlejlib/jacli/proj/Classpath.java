@@ -20,8 +20,9 @@ public final class Classpath {
         var poms = poms(root, moduleRoots);
         var stamps = new ArrayList<>(poms.stream().map(p -> Fingerprint.stamp(root, p.toString(), p)).toList());
         /* Bumped when HOW the classpath is resolved changes, so a cached answer from the old way is dropped
-         * once. 2: a reactor's per-module classpaths are merged; before, only the last module's was kept. */
-        stamps.add(new FileStamp("<classpath resolver>", 2, 0));
+         * once. 2: a reactor's per-module classpaths are merged; before, only the last module's was kept.
+         * 3: an empty classpath from a successful Maven run is a project with no dependencies, not a failure. */
+        stamps.add(new FileStamp("<classpath resolver>", 3, 0));
         var stamp = Fingerprint.digest(stamps);
         var token = Home.token(root);
         var cpFile = Home.file("cp", token + ".cp");

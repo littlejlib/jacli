@@ -21,13 +21,19 @@ final class ExeUpdate {
         return run(exe, "-Xjr:update");
     }
 
-    /** The exit code jr gave. */
+    /**
+     * The exit code jr gave.
+     * <p>
+     * jr prints an unlabelled "[INFO] Update check: ..." on stderr for each exe, which read as the same line
+     * twice next to our own labelled one. A check's result comes back on stdout as JSON, so its stderr is
+     * dropped; an update keeps it, because that is where the download progress shows.
+     */
     static int run(Path exe, String flag) {
         message = "";
         try {
             var p = new ProcessBuilder(exe.toString(), flag, "-Xjr:batch")
                     .redirectInput(ProcessBuilder.Redirect.from(new File("NUL")))
-                    .redirectError(ProcessBuilder.Redirect.INHERIT).start();
+                    .redirectError(flag.equals("-Xjr:update") ? ProcessBuilder.Redirect.INHERIT : ProcessBuilder.Redirect.DISCARD).start();
             var out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             var code = p.waitFor();
             message = lastLine(out);

@@ -34,7 +34,7 @@ public final class UpdateCmd implements Callable<Integer> {
             var code = check(exe);
             if (code == ERROR) return fail(exe);
             if (code == NEWER) newer.add(exe);
-            if (exe.equals(self.get()) || code != CURRENT) System.out.println(label(exe) + message);
+            System.out.println(label(exe) + message);
         }
         if (newer.isEmpty()) return 0;
         return check ? NEWER : apply(newer, self.get());
